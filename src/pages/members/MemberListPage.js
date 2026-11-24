@@ -12,6 +12,15 @@ import { useMemberFinanceDetails } from '../../hooks/useFinances';
 import { useCertificates } from '../../hooks/useCertificates';
 import { certificatesApi } from '../../core/api/certificates';
 import MemberForm from '../../components/forms/MemberForm';
+import LicenseHistory, { RokTag } from '../../components/LicenseHistory';
+import FaksimilHistory from '../../components/FaksimilHistory';
+import {
+  EXPIRY_FILTER_OPTIONS,
+  currentLicense,
+  matchesExpiryFilter,
+  periodEndOf,
+  validLicenses,
+} from '../../core/constants/license';
 import {
   MEMBER_STATUS,
   MEMBER_STATUS_OPTIONS,
@@ -40,7 +49,7 @@ const modernTableProps = {
 
 function MemberDetailsPanel({ memberId }) {
   const { data: member, isLoading: loadingMember } = useMember(memberId);
-  const { data: memberLicenses = [], isLoading: loadingLicenses } = useLicenses(memberId);
+  const { data: memberLicenses = [] } = useLicenses(memberId);
   const { data: memberFinanceDetails, isLoading: loadingFinances } = useMemberFinanceDetails(memberId);
   const { data: certificates = [], isLoading: loadingCertificates } = useCertificates();
 
@@ -118,41 +127,6 @@ function MemberDetailsPanel({ memberId }) {
       width: 110,
       align: 'right',
       render: (v) => formatMoney(v),
-    },
-  ];
-
-  const licenseColumns = [
-    {
-      title: 'Broj licence',
-      dataIndex: 'license_number',
-      key: 'license_number',
-      width: 130,
-      render: (v) => v || '–',
-    },
-    {
-      title: 'Tip',
-      dataIndex: 'type',
-      key: 'type',
-      width: 110,
-      render: (v) => {
-        if (v === 'permanent') return 'stalna';
-        if (v === 'temporary') return 'privremena';
-        return v || '–';
-      },
-    },
-    {
-      title: 'Vrsta',
-      dataIndex: 'kind',
-      key: 'kind',
-      width: 130,
-      render: (v) => v || '–',
-    },
-    {
-      title: 'Isticanje',
-      dataIndex: 'expires_at',
-      key: 'expires_at',
-      width: 120,
-      render: (v) => (v ? dayjs(v).format('DD.MM.YYYY') : '–'),
     },
   ];
 
@@ -244,7 +218,8 @@ function MemberDetailsPanel({ memberId }) {
           </div>
           <div style={{ background: '#fff', border: '1px solid #f0f0f0', borderRadius: 10, padding: '10px 14px', minWidth: 170 }}>
             <Typography.Text type="secondary">Broj licenci</Typography.Text>
-            <div style={{ fontWeight: 700, fontSize: 18 }}>{memberLicenses.length}</div>
+            {/* Stornirani zapisi se ne broje — oni su greska u evidentiranju. */}
+            <div style={{ fontWeight: 700, fontSize: 18 }}>{validLicenses(memberLicenses).length}</div>
           </div>
           <div style={{ background: '#fff', border: '1px solid #f0f0f0', borderRadius: 10, padding: '10px 14px', minWidth: 170 }}>
             <Typography.Text type="secondary">Broj sertifikata</Typography.Text>
@@ -291,18 +266,19 @@ function MemberDetailsPanel({ memberId }) {
         </Descriptions>
       </div>
 
-      <div style={sectionStyle}>
-        <div style={{ ...sectionTitleStyle, borderLeftColor: '#13c2c2' }}>Licence</div>
-        <Table
-          rowKey="id"
-          columns={licenseColumns}
-          dataSource={memberLicenses}
-          loading={loadingLicenses}
-          {...modernTableProps}
-          style={{ marginTop: 12 }}
-          locale={{ emptyText: 'Nema licenci' }}
-        />
-      </div>
+      <LicenseHistory
+        memberId={memberId}
+        memberName={fullName}
+        sectionStyle={sectionStyle}
+        sectionTitleStyle={sectionTitleStyle}
+      />
+
+      <FaksimilHistory
+        memberId={memberId}
+        currentNumber={member.fax_nbr ?? member.faximil}
+        sectionStyle={sectionStyle}
+        sectionTitleStyle={sectionTitleStyle}
+      />
 
       <div style={sectionStyle}>
         <div style={{ ...sectionTitleStyle, borderLeftColor: '#faad14' }}>Finansije (zadnjih 5)</div>
@@ -355,7 +331,6 @@ function MemberDetailsPanel({ memberId }) {
 export default function MemberListPage() {
   const { data: members = [], isLoading, error } = useMembers();
   const { data: companies = [] } = useCompanies();
-  const { data: licenses = [] } = useLicenses();
   const deleteMember = useDeleteMember();
   const addMember = useAddMember();
   const updateMember = useUpdateMember();
@@ -363,6 +338,11 @@ export default function MemberListPage() {
   const [companyFilter, setCompanyFilter] = useState('all');
   const [feeFilter, setFeeFilter] = useState('all'); // 'all' | 'liable' | 'exempt'
   const [statusFilter, setStatusFilter] = useState(MEMBER_STATUS.aktivan); // 'all' | aktivan | neaktivan | odbijen
+  // Dva ODVOJENA roka: istek pojedinacne licence vodi na PRODUZENJE, istek
+  // sedmogodisnjeg perioda na OBNAVLJANJE. Kod privremenih licenci to nisu
+  // isti datumi, pa ih Komora prati zasebno (zahtjev 24.11.2026).
+  const [licenseExpiryFilter, setLicenseExpiryFilter] = useState('all');
+  const [periodExpiryFilter, setPeriodExpiryFilter] = useState('all');
   const [deleteModal, setDeleteModal] = useState({ visible: false, member: null });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMode, setDrawerMode] = useState('add'); // 'add' | 'edit'
@@ -449,6 +429,20 @@ export default function MemberListPage() {
     } else if (feeFilter === 'exempt') {
       result = result.filter((m) => !!m.is_exempt_now);
     }
+    // Rokovi se gledaju na VAZECOJ licenci clana (stornirani zapisi i ranije
+    // izdate licence se ne racunaju).
+    if (licenseExpiryFilter !== 'all' || periodExpiryFilter !== 'all') {
+      result = result.filter((m) => {
+        const vazeca = currentLicense(m.licenses);
+        if (licenseExpiryFilter !== 'all' && !matchesExpiryFilter(vazeca?.expires_at, licenseExpiryFilter)) {
+          return false;
+        }
+        if (periodExpiryFilter !== 'all' && !matchesExpiryFilter(periodEndOf(vazeca), periodExpiryFilter)) {
+          return false;
+        }
+        return true;
+      });
+    }
     if (searchText.trim()) {
       const normalizedSearch = searchText.toLowerCase().trim();
       const searchParts = normalizedSearch.split(/\s+/).filter(Boolean);
@@ -472,40 +466,7 @@ export default function MemberListPage() {
       });
     }
     return result;
-  }, [members, searchText, companyFilter, feeFilter, statusFilter]);
-
-  const licenseNumbersByUserId = useMemo(() => {
-    const map = new Map();
-
-    if (Array.isArray(licenses)) {
-      licenses.forEach((license) => {
-        const userId = license?.user_id ?? license?.user?.id ?? license?.member_id ?? license?.member?.id;
-        const number = license?.license_number ?? license?.licence;
-        if (!userId || !number) return;
-        if (!map.has(userId)) map.set(userId, []);
-        map.get(userId).push(number);
-      });
-    }
-
-    if (Array.isArray(members)) {
-      members.forEach((member) => {
-        const userId = member?.id;
-        if (!userId || !Array.isArray(member?.licenses)) return;
-        member.licenses.forEach((license) => {
-          const number = license?.license_number ?? license?.licence;
-          if (!number) return;
-          if (!map.has(userId)) map.set(userId, []);
-          map.get(userId).push(number);
-        });
-      });
-    }
-
-    for (const [userId, values] of map.entries()) {
-      map.set(userId, Array.from(new Set(values)));
-    }
-
-    return map;
-  }, [licenses, members]);
+  }, [members, searchText, companyFilter, feeFilter, statusFilter, licenseExpiryFilter, periodExpiryFilter]);
 
   const openAddDrawer = () => {
     setDrawerMode('add');
@@ -629,30 +590,44 @@ export default function MemberListPage() {
 
   const columns = [
     {
+      // Prikazuje se VAZECA licenca, ne spisak svih brojeva: od 24.11.2026.
+      // licence su istorijat, pa je nabrajanje svih (ukljucujuci stornirane)
+      // bilo i netacno i necitljivo.
       title: 'Licenca',
       key: 'licence',
-      width: 90,
+      width: 110,
       ellipsis: true,
       render: (_, record) => {
-        const mapped = licenseNumbersByUserId.get(record?.id);
-        if (Array.isArray(mapped) && mapped.length > 0) return mapped.join(', ');
-
-        const relationLicenses = Array.isArray(record.licenses)
-          ? record.licenses
-              .map((l) => l?.license_number ?? l?.licence ?? l)
-              .filter(Boolean)
-          : [];
-
-        if (relationLicenses.length > 0) return relationLicenses.join(', ');
-        if (Array.isArray(record.licence)) {
-          const legacyArray = record.licence
-            .map((l) => l?.license_number ?? l?.licence ?? l)
-            .filter(Boolean);
-          return legacyArray.length > 0 ? legacyArray.join(', ') : '–';
-        }
-
-        return record.licence ?? record.license_number ?? '–';
+        const vazeca = currentLicense(record.licenses);
+        const broj = vazeca?.license_number ?? record.licence ?? '–';
+        const ranije = Array.isArray(record.licenses)
+          ? record.licenses.filter((l) => !l.is_voided && l.id !== vazeca?.id).length
+          : 0;
+        return (
+          <Space size={4}>
+            <span>{broj}</span>
+            {ranije > 0 && (
+              <Tooltip title={`Još ${ranije} u istorijatu`}>
+                <Tag style={{ marginInlineEnd: 0 }}>+{ranije}</Tag>
+              </Tooltip>
+            )}
+          </Space>
+        );
       },
+    },
+    {
+      title: 'Licenca do',
+      key: 'licence_expires',
+      width: 115,
+      render: (_, record) => <RokTag date={currentLicense(record.licenses)?.expires_at} soonDays={90} prazno="–" />,
+    },
+    {
+      title: '7-god. period do',
+      key: 'licence_period',
+      width: 135,
+      render: (_, record) => (
+        <RokTag date={periodEndOf(currentLicense(record.licenses))} soonDays={180} prazno="–" />
+      ),
     },
     { title: 'Ime', dataIndex: 'name', key: 'name', width: 110, ellipsis: true },
     { title: 'Prezime', dataIndex: 'surname', key: 'surname', width: 110, ellipsis: true },
@@ -859,6 +834,28 @@ export default function MemberListPage() {
               { value: 'exempt', label: 'Oslobođeni članarine' },
             ]}
           />
+          <Tooltip title="Istek važenja licence — vodi na produženje">
+            <Select
+              value={licenseExpiryFilter}
+              onChange={setLicenseExpiryFilter}
+              style={{ width: 230, minWidth: 190 }}
+              options={EXPIRY_FILTER_OPTIONS.map((o) => ({
+                value: o.value,
+                label: o.value === 'all' ? 'Istek licence: svi' : `Licenca: ${o.label}`,
+              }))}
+            />
+          </Tooltip>
+          <Tooltip title="Istek sedmogodišnjeg licencnog perioda — vodi na obnavljanje">
+            <Select
+              value={periodExpiryFilter}
+              onChange={setPeriodExpiryFilter}
+              style={{ width: 240, minWidth: 200 }}
+              options={EXPIRY_FILTER_OPTIONS.map((o) => ({
+                value: o.value,
+                label: o.value === 'all' ? '7-god. period: svi' : `7-god. period: ${o.label}`,
+              }))}
+            />
+          </Tooltip>
           <Search
             placeholder="Pretraga..."
             allowClear
@@ -877,7 +874,7 @@ export default function MemberListPage() {
           columns={columns}
           dataSource={filteredMembers}
           loading={isLoading}
-          scroll={{ x: 1100 }}
+          scroll={{ x: 1360 }}
           pagination={{
             pageSize: 15,
             showSizeChanger: true,
