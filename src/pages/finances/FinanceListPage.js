@@ -839,20 +839,24 @@ export default function FinanceListPage() {
 
   return (
     <div style={{ padding: '0 4px' }}>
+      {/* Naslov i "Dodaj stavku" se NE prelamaju (flexWrap: nowrap), pa dugme
+          ostaje u desnom cosku. Filteri su u sredini i prelamaju se unutar
+          svoje grupe. Ova stranica ima najvise elemenata u traci, pa je kod
+          jednog zajednickog wrap-a dugme padalo u novi red skroz lijevo. */}
       <div
         style={{
           marginBottom: 16,
           display: 'flex',
-          flexWrap: 'wrap',
+          flexWrap: 'nowrap',
           gap: 12,
           alignItems: 'center',
           justifyContent: 'space-between',
         }}
       >
-        <Text strong style={{ fontSize: 18 }}>
+        <Text strong style={{ fontSize: 18, flexShrink: 0 }}>
           Finansije
         </Text>
-        <Space wrap size="small">
+        <Space wrap size="small" style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Select
             value={memberFilter}
             onChange={onMemberFilterChange}
@@ -930,10 +934,15 @@ export default function FinanceListPage() {
               </Button>
             </Space.Compact>
           )}
-          <Button type="primary" icon={<PlusOutlined />} onClick={openAddDrawer}>
-            Dodaj stavku
-          </Button>
         </Space>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={openAddDrawer}
+          style={{ flexShrink: 0 }}
+        >
+          Dodaj stavku
+        </Button>
       </div>
       <ExemptionCorrectionsBanner />
       <Table
