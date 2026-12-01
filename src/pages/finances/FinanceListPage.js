@@ -523,6 +523,11 @@ export default function FinanceListPage() {
   const [openingDate, setOpeningDate] = useState(dayjs().startOf('year').subtract(1, 'day'));
   const [openingLoading, setOpeningLoading] = useState(false);
 
+  // „Oslobođenja od članarine — pregled": koliko članarine nije zaduženo zbog
+  // odluka o oslobođenju. Nema izbora datuma — presjek je uvijek danas, jer
+  // odluke idu i godinama unaprijed pa fajl sam razdvaja nastalo od preostalog.
+  const [exemptionsLoading, setExemptionsLoading] = useState(false);
+
   // Podrazumijevano najnoviji mjesec, da se ne bira rucno u najcescem slucaju
   useEffect(() => {
     if (!reportPeriod && reportPeriods.length) setReportPeriod(reportPeriods[0]);
@@ -603,6 +608,27 @@ export default function FinanceListPage() {
       message.error(poruka || 'Preuzimanje pregleda nije uspjelo. Pokušajte ponovo.');
     } finally {
       setOpeningLoading(false);
+    }
+  };
+
+  const handleDownloadExemptions = async () => {
+    setExemptionsLoading(true);
+    try {
+      const blob = await financesApi.downloadOslobodjenja();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `oslobodjenja_clanarina_${dayjs().format('YYYY_MM_DD')}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      message.success('Pregled oslobođenja je preuzet');
+    } catch (e) {
+      const poruka = await serverMessage(e);
+      message.error(poruka || 'Preuzimanje pregleda nije uspjelo. Pokušajte ponovo.');
+    } finally {
+      setExemptionsLoading(false);
     }
   };
 
@@ -934,6 +960,14 @@ export default function FinanceListPage() {
               </Button>
             </Space.Compact>
           )}
+          <Button
+            icon={<DownloadOutlined />}
+            onClick={handleDownloadExemptions}
+            loading={exemptionsLoading}
+            title="Oslobođenja od članarine — spisak svih odluka sa periodom i iznosom, plus ukupno koliko članarine nije zaduženo"
+          >
+            Oslobođenja
+          </Button>
         </Space>
         <Button
           type="primary"

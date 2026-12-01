@@ -40,6 +40,20 @@ export const financesApi = {
     return data;
   },
 
+  /**
+   * Excel (.xlsx) „Oslobođenja od članarine — pregled".
+   * Spisak svih odluka o oslobođenju sa periodom i iznosom, plus rekapitulacija:
+   * koliko je članarine izostalo do danas, a koliko je obaveza po važećim odlukama.
+   * asOf je opcion — dan do kojeg se mjeseci smatraju nastalim (podrazumijevano danas).
+   */
+  downloadOslobodjenja: async (asOf) => {
+    const { data } = await apiClient.get('/finances/oslobodjenja', {
+      params: asOf ? { as_of: asOf } : {},
+      responseType: 'blob',
+    });
+    return data;
+  },
+
   /** Excel (.xlsx) izvještaj o članarini za zadati mjesec — šalje se knjigovodstvenoj agenciji. */
   downloadMonthlyReport: async (period) => {
     const { data } = await apiClient.get('/finances/monthly-report', {
