@@ -894,7 +894,7 @@ export default function MemberListPage() {
             onChange={(e) => setSearchText(e.target.value)}
             style={{ width: 220, minWidth: 160 }}
           />
-          <Tooltip title="Excel spisak: ime, prezime, broj licence i e-mail svih članova — sa izdvojenom listom adresa koje ne rade (prazne, naša slova u adresi, pogrešan domen)">
+          <Tooltip title="Excel spisak svih članova: ime, prezime, broj licence i e-mail">
             <Button
               icon={<DownloadOutlined />}
               onClick={handleDownloadKontakti}
