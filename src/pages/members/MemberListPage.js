@@ -3,7 +3,7 @@
  */
 import React, { useMemo, useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { Table, Input, Button, Space, Modal, Typography, message, Drawer, Spin, Form, Tooltip, Select, Descriptions, Avatar, Tag } from 'antd';
-import { PlusOutlined, EditOutlined, DeleteOutlined, EyeOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, DeleteOutlined, EyeOutlined, DownloadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useMembers, useDeleteMember, useAddMember, useUpdateMember, useMember } from '../../hooks/useMembers';
 import { useCompanies } from '../../hooks/useCompanies';
@@ -11,6 +11,7 @@ import { useLicenses } from '../../hooks/useLicenses';
 import { useMemberFinanceDetails } from '../../hooks/useFinances';
 import { useCertificates } from '../../hooks/useCertificates';
 import { certificatesApi } from '../../core/api/certificates';
+import { memberReportsApi } from '../../core/api/members';
 import MemberForm from '../../components/forms/MemberForm';
 import LicenseHistory, { RokTag } from '../../components/LicenseHistory';
 import FaksimilHistory from '../../components/FaksimilHistory';
@@ -29,7 +30,7 @@ import {
   statusLabels,
 } from '../../core/constants/memberStatus';
 import apiClient from '../../core/api/client';
-import { getApiErrorMessage } from '../../utils/apiError';
+import { getApiErrorMessage, getBlobErrorMessage } from '../../utils/apiError';
 
 const { Search } = Input;
 const { Text } = Typography;
@@ -352,6 +353,36 @@ export default function MemberListPage() {
   const imageFileRef = useRef(null);
   const [removeImage, setRemoveImage] = useState(false);
   const [form] = Form.useForm();
+  const [kontaktiLoading, setKontaktiLoading] = useState(false);
+
+  /**
+   * Spisak kontakata u Excelu — Komora prolazi članove i ispravlja mejlove.
+   *
+   * Preuzima se cio spisak, bez obzira na filtere iznad tabele: fajl je osnov
+   * za ažuriranje adresa, pa iz njega ne smije ispasti član zato što je u tom
+   * trenutku bio izabran filter po ordinaciji ili statusu.
+   */
+  const handleDownloadKontakti = async () => {
+    setKontaktiLoading(true);
+    try {
+      const blob = await memberReportsApi.downloadKontakti();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kontakti_clanova_${dayjs().format('YYYY_MM_DD')}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      message.success('Spisak kontakata je preuzet');
+    } catch (e) {
+      message.error(
+        await getBlobErrorMessage(e, 'Preuzimanje spiska nije uspjelo. Pokušajte ponovo.')
+      );
+    } finally {
+      setKontaktiLoading(false);
+    }
+  };
 
   const handleImageChange = (file) => {
     setImageFile(file);
@@ -863,6 +894,15 @@ export default function MemberListPage() {
             onChange={(e) => setSearchText(e.target.value)}
             style={{ width: 220, minWidth: 160 }}
           />
+          <Tooltip title="Excel spisak: ime, prezime, broj licence i e-mail svih članova — sa izdvojenom listom adresa koje ne rade (prazne, naša slova u adresi, pogrešan domen)">
+            <Button
+              icon={<DownloadOutlined />}
+              onClick={handleDownloadKontakti}
+              loading={kontaktiLoading}
+            >
+              Kontakti (Excel)
+            </Button>
+          </Tooltip>
           <Button type="primary" icon={<PlusOutlined />} onClick={openAddDrawer}>
             Dodaj člana
           </Button>

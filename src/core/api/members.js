@@ -18,6 +18,19 @@ export const membersApi = {
   updateNapomena: (id, napomena) => apiClient.put(`/member/${id}/napomena`, { napomena }),
 };
 
+/**
+ * Excel (.xlsx) spisak kontakata članova — za ažuriranje e-mail adresa.
+ *
+ * Tri lista: svi članovi, radna lista adresa sa primjedbom i rekapitulacija.
+ * Ruta je `members/` (množina) jer je `member/{id}` javna.
+ */
+export const memberReportsApi = {
+  downloadKontakti: async () => {
+    const { data } = await apiClient.get('/members/kontakti', { responseType: 'blob' });
+    return data;
+  },
+};
+
 export const citiesApi = {
   getList: () => apiClient.get('/cities'),
 };

@@ -49,4 +49,29 @@ export function getApiErrorMessage(error, fallback = 'Greška') {
   return fallback;
 }
 
+/**
+ * Isto, ali kad je odgovor preuzimanje fajla (`responseType: 'blob'`).
+ *
+ * Axios tada i TIJELO GREŠKE preda kao Blob, pa `data.message` ne postoji i
+ * korisnik dobije samo opštu poruku umjesto pravog razloga (npr. „U evidenciji
+ * nema nijednog člana"). Zato se blob prvo pročita, pa preda gornjoj funkciji.
+ */
+export async function getBlobErrorMessage(error, fallback = 'Greška') {
+  const blob = error?.response?.data;
+
+  if (blob && typeof blob.text === 'function') {
+    try {
+      const parsed = JSON.parse(await blob.text());
+      return getApiErrorMessage(
+        { ...error, response: { ...error.response, data: parsed } },
+        fallback
+      );
+    } catch (_) {
+      /* nije JSON (npr. HTML stranica greške) – pada na opštu poruku */
+    }
+  }
+
+  return getApiErrorMessage(error, fallback);
+}
+
 export default getApiErrorMessage;
