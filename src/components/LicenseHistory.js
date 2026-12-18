@@ -83,7 +83,7 @@ function RokTag({ date, soonDays = 90, prazno = 'bez datuma' }) {
   );
 }
 
-export default function LicenseHistory({ memberId, memberName = '', sectionStyle, sectionTitleStyle }) {
+export default function LicenseHistory({ memberId, memberName = '', memberFaksimil = '', sectionStyle, sectionTitleStyle }) {
   const { data: licenses = [], isLoading } = useLicenses(null, memberId);
   const addLicense = useAddLicense();
   const updateLicense = useUpdateLicense();
@@ -104,10 +104,26 @@ export default function LicenseHistory({ memberId, memberName = '', sectionStyle
   const vazeca = useMemo(() => currentLicense(zapisi), [zapisi]);
   const periodKraj = periodEndOf(vazeca);
 
+  /**
+   * Broj faksimila koji se nudi u formi novog zapisa: iz najnovijeg
+   * nestorniranog zapisa koji ga nosi, a ako ga nijedan ne nosi — sa kartice
+   * člana. `zapisi` su sortirani rastuće po rednom broju, pa ide posljednji.
+   */
+  const faksimilZaPonudu = useMemo(() => {
+    const sa = zapisi.filter((z) => !z.is_voided && z.faksimil_number);
+    const posljednji = sa.length ? sa[sa.length - 1].faksimil_number : '';
+    return posljednji || memberFaksimil || '';
+  }, [zapisi, memberFaksimil]);
+
   const otvoriDodavanje = () => {
     form.resetFields();
     form.setFieldsValue({
       action: zapisi.some((z) => !z.is_voided) ? LICENSE_ACTION.extension : LICENSE_ACTION.issue,
+      // Faksimil se najcesce ne mijenja uz produzenje licence, pa se ponudi
+      // postojeci: prvo iz najnovijeg zapisa koji ga nosi, pa sa kartice
+      // clana (tamo je broj iz starog uvoza za 714 clanova). Nadja ga samo
+      // potvrdi ili prepise novim.
+      faksimil_number: faksimilZaPonudu || undefined,
     });
     setDrawer({ open: true, mode: 'add', record: null });
   };
@@ -221,6 +237,15 @@ export default function LicenseHistory({ memberId, memberName = '', sectionStyle
           {vazeca && vazeca.id === r.id && <Tag color="green">važeća</Tag>}
         </Space>
       ),
+    },
+    {
+      title: 'Faksimil',
+      dataIndex: 'faksimil_number',
+      key: 'faksimil_number',
+      width: 120,
+      // Broj se pise sa razmakom („240 498"), pa ne smije da se lomi.
+      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+      render: (v) => (v ? <Text>{v}</Text> : <Text type="secondary">–</Text>),
     },
     {
       title: 'Vrsta',

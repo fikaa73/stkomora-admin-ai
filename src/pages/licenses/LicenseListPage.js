@@ -111,6 +111,8 @@ export default function LicenseListPage() {
         const obrnuto = `${prezime} ${ime}`.trim();
 
         if (broj.includes(trazi)) return true;
+        // Pretraga hvata i faksimil — Komora ga trazi isto kao broj licence.
+        if ((l.faksimil_number || '').toLowerCase().includes(trazi)) return true;
         if (dijelovi.length === 1) {
           return ime.includes(dijelovi[0]) || prezime.includes(dijelovi[0]) || puno.includes(dijelovi[0]);
         }
@@ -207,6 +209,15 @@ export default function LicenseListPage() {
       },
     },
     { title: 'Broj', dataIndex: 'license_number', key: 'license_number', width: 90 },
+    {
+      title: 'Faksimil',
+      dataIndex: 'faksimil_number',
+      key: 'faksimil_number',
+      width: 110,
+      // Broj se pise sa razmakom („240 498"), pa ne smije da se lomi.
+      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+      render: (v) => (v ? v : <Text type="secondary">–</Text>),
+    },
     {
       title: 'Vrsta',
       key: 'type',

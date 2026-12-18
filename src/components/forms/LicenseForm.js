@@ -112,6 +112,18 @@ export default function LicenseForm({
         <Input placeholder="npr. 586 ili 048PL" />
       </Form.Item>
 
+      {/* Faksimil je ZASEBNA serija brojeva, ne izvodi se iz licence (licenca
+          001 ima faksimil „100 001", licenca 002 ima „240 498"). Opciono je —
+          stariji zapisi su uneseni prije nego sto je polje postojalo. */}
+      <Form.Item
+        name="faksimil_number"
+        label="Broj faksimila"
+        rules={[{ max: 64, message: 'Broj faksimila može imati najviše 64 znaka' }]}
+        extra="Opciono. Kad je ovo najnoviji zapis, broj se prepisuje i na karticu člana."
+      >
+        <Input placeholder="npr. 240 498" allowClear />
+      </Form.Item>
+
       <Form.Item name="type" label="Vrsta licence" rules={[{ required: true, message: 'Izaberite vrstu' }]}>
         <Select options={LICENSE_TYPE_OPTIONS} placeholder="Stalna ili privremena" />
       </Form.Item>

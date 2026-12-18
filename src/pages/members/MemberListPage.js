@@ -270,6 +270,9 @@ function MemberDetailsPanel({ memberId }) {
       <LicenseHistory
         memberId={memberId}
         memberName={fullName}
+        /* Trenutni faksimil sa kartice — forma novog zapisa ga ponudi, da se
+           isti broj ne kuca ponovo pri produženju. */
+        memberFaksimil={member.fax_nbr || ''}
         sectionStyle={sectionStyle}
         sectionTitleStyle={sectionTitleStyle}
       />
