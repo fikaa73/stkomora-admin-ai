@@ -361,9 +361,10 @@ export default function MemberListPage() {
   /**
    * Spisak kontakata u Excelu — Komora prolazi članove i ispravlja mejlove.
    *
-   * Preuzima se cio spisak, bez obzira na filtere iznad tabele: fajl je osnov
-   * za ažuriranje adresa, pa iz njega ne smije ispasti član zato što je u tom
-   * trenutku bio izabran filter po ordinaciji ili statusu.
+   * Preuzimaju se svi AKTIVNI članovi, bez obzira na filtere iznad tabele: fajl
+   * je osnov za ažuriranje adresa, pa iz njega ne smije ispasti aktivan član
+   * zato što je u tom trenutku bio izabran filter po ordinaciji. Neaktivne i
+   * odbijene Komora je izuzela 18.12.2026 — njima sistem ionako ništa ne šalje.
    */
   const handleDownloadKontakti = async () => {
     setKontaktiLoading(true);
@@ -897,7 +898,7 @@ export default function MemberListPage() {
             onChange={(e) => setSearchText(e.target.value)}
             style={{ width: 220, minWidth: 160 }}
           />
-          <Tooltip title="Excel spisak svih članova: ime, prezime, broj licence i e-mail">
+          <Tooltip title="Excel spisak aktivnih članova: ime, prezime, broj licence i e-mail">
             <Button
               icon={<DownloadOutlined />}
               onClick={handleDownloadKontakti}
