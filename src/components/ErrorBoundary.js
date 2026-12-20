@@ -1,24 +1,17 @@
 /**
  * Hvata grešku u iscrtavanju da aplikacija ne ostane prazna i nijema.
- *
- * Bez ovoga React 18 na neuhvaćenu grešku demontira cijelo stablo — korisnik
- * vidi bijel ekran, a razlog ostane samo u konzoli pregledača, gdje sekretar
- * Komore neće pogledati. Zato se greška prikazuje ljudski, sa tehničkim opisom
- * koji se može prekopirati podršci.
- *
- * Mora biti klasa: `componentDidCatch` i `getDerivedStateFromError` ne postoje
- * kao kuke (hooks), pa se granica greške u React-u 18 ne može napisati kroz
- * funkcijsku komponentu.
+ * Bez ovoga React 18 na grešku demontira cijelo stablo — korisnik vidi bijel ekran
+ * ili, još gore, nikakvu promjenu, a razlog ostaje samo u konzoli.
  */
 import React from 'react';
-import { Button, Collapse, Result, Typography } from 'antd';
+import { Result, Button, Typography } from 'antd';
 
-const { Text } = Typography;
+const { Paragraph, Text } = Typography;
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { greska: null, stablo: '' };
+    this.state = { greska: null };
   }
 
   static getDerivedStateFromError(greska) {
@@ -28,50 +21,34 @@ export default class ErrorBoundary extends React.Component {
   componentDidCatch(greska, info) {
     // eslint-disable-next-line no-console
     console.error('Greška u iscrtavanju:', greska, info);
-    this.setState({ stablo: info?.componentStack || '' });
   }
 
   render() {
-    const { greska, stablo } = this.state;
-
-    if (!greska) {
-      return this.props.children;
-    }
-
-    // Namjerno NEMA dugmeta "Pokušaj ponovo" koje samo briše stanje granice:
-    // isto stablo bi se ponovo iscrtalo i odmah puklo, pa korisnik dobije
-    // treptaj umjesto rješenja. Ponuđeno je ono što stvarno mijenja stanje —
-    // osvježavanje stranice i povratak na početnu.
-    const opis = [String(greska?.message || greska), stablo].filter(Boolean).join('\n');
+    const { greska } = this.state;
+    if (!greska) return this.props.children;
 
     return (
       <Result
         status="error"
         title="Došlo je do greške u aplikaciji"
-        subTitle="Radnja nije dovršena. Osvježite stranicu i pokušajte ponovo; ako se greška ponovi, javite podršci tehnički opis ispod."
+        subTitle="Radnja nije dovršena. Osvježite stranicu i pokušajte ponovo."
         extra={[
           <Button type="primary" key="osvjezi" onClick={() => window.location.reload()}>
             Osvježi stranicu
           </Button>,
-          <Button key="pocetna" onClick={() => { window.location.href = '/'; }}>
-            Nazad na početnu
+          <Button key="nazad" onClick={() => this.setState({ greska: null })}>
+            Pokušaj ponovo
           </Button>,
         ]}
       >
-        <Collapse
-          ghost
-          items={[
-            {
-              key: 'detalji',
-              label: 'Tehnički opis (za podršku)',
-              children: (
-                <Text code copyable={{ text: opis }} style={{ whiteSpace: 'pre-wrap' }}>
-                  {opis}
-                </Text>
-              ),
-            },
-          ]}
-        />
+        <Paragraph>
+          <Text type="secondary">Tehnički opis (za podršku):</Text>
+        </Paragraph>
+        <Paragraph>
+          <Text code style={{ whiteSpace: 'pre-wrap' }}>
+            {String(greska?.message || greska)}
+          </Text>
+        </Paragraph>
       </Result>
     );
   }
